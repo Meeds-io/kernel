@@ -103,7 +103,7 @@
               session of its own is sent on that session, where the setting is not forced: keep it off there too.
               mail.dkim.domain is dot separated labels of letters, digits and hyphens (an IDN in its punycode A-label form),
               mail.dkim.selector is written like a domain name; anything else stops the service at startup.
-              mail.dkim.strict (false by default): by default a key file readable by other users, or a key of
+              mail.dkim.strict (false by default): by default a key file its group or other users can read or write, or a key of
               1024 to 2047 bits, is only logged as a warning, and a mail that cannot be signed is sent unsigned
               after an error is logged; when true the service refuses to start with such a key and a mail that
               cannot be signed is not sent. A key under 1024 bits is refused in both modes (RFC 8301). On a file

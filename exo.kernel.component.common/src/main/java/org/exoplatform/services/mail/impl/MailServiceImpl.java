@@ -89,8 +89,9 @@ public class MailServiceImpl implements MailService
    static final String DKIM_PRIVATE_KEY = "mail.dkim.private-key";
 
    /**
-    * Optional, {@code false} by default (lenient): a key file readable by other
-    * users, or a key of 1024 to 2047 bits, is logged as a warning, and a mail
+    * Optional, {@code false} by default (lenient): a key file its group or other
+    * users can read or write, or a key of 1024 to 2047 bits, is logged as a
+    * warning, and a mail
     * that cannot be signed is sent unsigned after an error is logged. When
     * {@code true} (strict), the service refuses to start with such a key, and a
     * mail that cannot be signed is not sent. A key under 1024 bits is refused in
