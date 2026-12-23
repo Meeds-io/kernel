@@ -102,7 +102,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void trace(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, String.valueOf(o), null);
+      if (logger.isTraceEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -110,7 +113,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void trace(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, String.valueOf(o), throwable);
+      if (logger.isTraceEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -118,7 +124,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void debug(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, String.valueOf(o), null);
+      if (logger.isDebugEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -126,7 +135,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void debug(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, String.valueOf(o), throwable);
+      if (logger.isDebugEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -134,7 +146,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void info(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.INFO_INT, String.valueOf(o), null);
+      if (logger.isInfoEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.INFO_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -142,7 +157,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void info(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.INFO_INT, String.valueOf(o), throwable);
+      if (logger.isInfoEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.INFO_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -150,7 +168,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void warn(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.WARN_INT, String.valueOf(o), null);
+      if (logger.isWarnEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.WARN_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -158,7 +179,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void warn(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.WARN_INT, String.valueOf(o), throwable);
+      if (logger.isWarnEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.WARN_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -166,7 +190,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void error(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), null);
+      if (logger.isErrorEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -174,7 +201,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void error(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), throwable);
+      if (logger.isErrorEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -182,7 +212,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void fatal(Object o)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), null);
+      if (logger.isFatalEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), null);
+      }
    }
 
    /**
@@ -190,7 +223,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void fatal(Object o, Throwable throwable)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), throwable);
+      if (logger.isFatalEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, String.valueOf(o), throwable);
+      }
    }
 
    /**
@@ -198,8 +234,11 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void trace(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isTraceEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.TRACE_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 
    /**
@@ -207,8 +246,11 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void debug(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isDebugEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.DEBUG_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 
    /**
@@ -216,8 +258,11 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void info(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.INFO_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isInfoEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.INFO_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 
    /**
@@ -225,8 +270,11 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void warn(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.WARN_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isWarnEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.WARN_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 
    /**
@@ -234,8 +282,11 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void error(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isErrorEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 
    /**
@@ -243,7 +294,10 @@ public class LocationAwareSLF4JExoLog implements Log
     */
    public void fatal(String format, Object... argsArray)
    {
-      logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, LogMessageFormatter.getMessage(format, argsArray),
-         LogMessageFormatter.getThrowable(argsArray));
+      if (logger.isFatalEnabled())
+      {
+         logger.log(null, FQCN, LocationAwareLogger.ERROR_INT, LogMessageFormatter.getMessage(format, argsArray),
+            LogMessageFormatter.getThrowable(argsArray));
+      }
    }
 }
