@@ -34,6 +34,7 @@ import org.quartz.impl.matchers.GroupMatcher;
 import org.quartz.impl.matchers.KeyMatcher;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -135,6 +136,27 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
     */
    private void scheduleJob(JobDetail jobDetail, Trigger trigger) throws SchedulerException
    {
+      try
+      {
+         registerAndScheduleJob(jobDetail, trigger);
+      }
+      catch (ObjectAlreadyExistsException e)
+      {
+         // A store that keeps nothing is read by no other node: the job is registered twice, the refusal goes out
+         if (!jobStoreSupportsPersistence)
+         {
+            throw e;
+         }
+         // Another node stored the job between this registration's read and store: register against what it
+         // stored, which leaves it, reschedules its trigger or replaces it. A second refusal goes out.
+         // Not stored with replacement: that would lose a paused state and reset the fire times.
+         LOG.info("The job store holds the job '{}' already, registering it again", jobDetail.getKey());
+         registerAndScheduleJob(jobDetail, trigger);
+      }
+   }
+
+   private void registerAndScheduleJob(JobDetail jobDetail, Trigger trigger) throws SchedulerException
+   {
       if (registerJob(jobDetail,trigger))
       {
          scheduler_.scheduleJob(jobDetail, trigger);
@@ -165,7 +187,7 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
          //Cannot retrieve JobClass on classloader
          if (ex.getCause() instanceof ClassNotFoundException) {
             //remove persisted jobs (to update configuration)
-            scheduler_.deleteJob(jobDetail.getKey());
+            deleteStoredJob(jobDetail.getKey());
             return true;
          } else {
             throw ex;
@@ -186,8 +208,20 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
          return false;
       }
       //remove persisted jobs (to update configuration)
-      scheduler_.deleteJob(jobDetail.getKey());
+      deleteStoredJob(jobDetail.getKey());
       return true;
+   }
+
+   /**
+    * Deletes a job and its triggers in one operation of the store, where
+    * {@link Scheduler#deleteJob(JobKey)} fails on a trigger that another node
+    * removed between the read of the job's triggers and their removal
+    *
+    * @return whether the store held the job
+    */
+   private boolean deleteStoredJob(JobKey jobKey) throws SchedulerException
+   {
+      return scheduler_.deleteJobs(Collections.singletonList(jobKey));
    }
 
    /**
@@ -408,7 +442,7 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
    {
       JobInfo jobinfo = getJobInfo(jinfo);
       persistedJobKeyList.remove(JobKey.jobKey(jobinfo.getJobName(), jobinfo.getGroupName()));
-      return scheduler_.deleteJob(JobKey.jobKey(jobinfo.getJobName(), jobinfo.getGroupName()));
+      return deleteStoredJob(JobKey.jobKey(jobinfo.getJobName(), jobinfo.getGroupName()));
    }
 
    public List<JobExecutionContext> getAllExcutingJobs() throws Exception
@@ -686,14 +720,6 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
    {
       try
       {
-         //Remove the list persisted jobs (jobs removed from the conf), but the jobs registered once the container started
-         String runtimeGroup = getGroupName(RUNTIME_JOB_GROUP);
-         for (JobKey jobKey : persistedJobKeyList ){
-            if (!runtimeGroup.equals(jobKey.getGroup()))
-            {
-               scheduler_.deleteJob(jobKey);
-            }
-         }
          // Ensure that only one JobEnvironmentConfigListener will be registered
          while (removeGlobalJobListener(JobEnvironmentConfigListener.NAME));
          // Add the unique instance of JobEnvironmentConfigListener
@@ -701,7 +727,22 @@ public class JobSchedulerServiceImpl implements JobSchedulerService, Startable
       }
       catch (Exception e)
       {
-         LOG.warn("Could not remove the GlobalJobListener " + JobEnvironmentConfigListener.NAME, e);
+         LOG.warn("Could not add the GlobalJobListener " + JobEnvironmentConfigListener.NAME, e);
+      }
+      //Remove the list persisted jobs (jobs removed from the conf), but the jobs registered once the container started
+      String runtimeGroup = getGroupName(RUNTIME_JOB_GROUP);
+      for (JobKey jobKey : persistedJobKeyList ){
+         if (!runtimeGroup.equals(jobKey.getGroup()))
+         {
+            try
+            {
+               deleteStoredJob(jobKey);
+            }
+            catch (Exception e)
+            {
+               LOG.warn("Could not delete the job '{}' that no plugin declares any more", jobKey, e);
+            }
+         }
       }
    }
 
