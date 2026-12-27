@@ -20,8 +20,10 @@ package org.exoplatform.container;
 
 import java.io.IOException;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +38,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * priority, if it cans not find it, it will try the {@link ClassLoader} with the second highest
  * priority and so on. The priority of the {@link ClassLoader} is the order given in the 
  * constructor, the last {@link ClassLoader} is the one with the highest priority.
+ * The {@link ClassLoader}s of the web applications share one parent, which holds the libraries
+ * of the server: a parent is searched once per resource, by the first of its children.
  * 
  * Created by The eXo Platform SAS
  * Author : Nicolas Filotto
@@ -86,10 +90,12 @@ class UnifiedClassLoader extends ClassLoader
    public URL getResource(String name)
    {
       final ClassLoader[] cls = getClassLoaders();
+      final Set<ClassLoader> searchedParents = newSearchedParents();
       for (int i = cls.length - 1; i >= 0; i--)
       {
          final ClassLoader cl = cls[i];
-         URL url = cl.getResource(name);
+         // The parent already searched doesn't hold the resource, else the search had ended
+         URL url = isParentSearched(cl, searchedParents) ? ((URLClassLoader)cl).findResource(name) : cl.getResource(name);
          if (url != null)
          {
             return url;
@@ -112,9 +118,13 @@ class UnifiedClassLoader extends ClassLoader
       }
       else
       {
+         final Set<ClassLoader> searchedParents = newSearchedParents();
          for (int i = 0, length = cls.length; i < length; i++)
          {
-            Enumeration<URL> eUrls = cls[i].getResources(name);
+            final ClassLoader cl = cls[i];
+            // The resources of the parent already searched are in the result
+            Enumeration<URL> eUrls =
+               isParentSearched(cl, searchedParents) ? ((URLClassLoader)cl).findResources(name) : cl.getResources(name);
             if (eUrls != null && eUrls.hasMoreElements())
             {
                // Prevent duplicates
@@ -127,6 +137,26 @@ class UnifiedClassLoader extends ClassLoader
          }
       }
       return Collections.enumeration(urls);
+   }
+
+   private static Set<ClassLoader> newSearchedParents()
+   {
+      return Collections.newSetFromMap(new IdentityHashMap<>());
+   }
+
+   /**
+    * Tells whether the parent of a {@link ClassLoader} was already searched through another one,
+    * and records it otherwise. Only an {@link URLClassLoader}, which the {@link ClassLoader} of a
+    * web application is, can be asked for its own resources: any other one is always asked with
+    * its parent.
+    * @param cl the {@link ClassLoader} about to be asked
+    * @param searchedParents the parents already searched for the same resource
+    * @return <code>true</code> if the own resources of the {@link ClassLoader} are the only ones
+    * left to search
+    */
+   private static boolean isParentSearched(ClassLoader cl, Set<ClassLoader> searchedParents)
+   {
+      return cl instanceof URLClassLoader && !searchedParents.add(cl.getParent());
    }
 
    static protected UnifiedClassLoader createUnifiedClassLoaderInPrivilegedMode(final ClassLoader... cls)
