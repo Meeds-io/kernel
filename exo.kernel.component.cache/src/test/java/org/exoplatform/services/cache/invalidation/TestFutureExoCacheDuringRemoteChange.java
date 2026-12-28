@@ -133,6 +133,10 @@ public class TestFutureExoCacheDuringRemoteChange extends TestCase
       assertEquals(2, loads.get());
    }
 
+   /**
+    * Covers the order the removal handles by itself: the entry is stored when it
+    * arrives, so the removal evicts it, whatever the load checks.
+    */
    public void testARemovalArrivingAfterTheWriteLeavesNothing() throws Exception
    {
       FutureExoCache<String, String, Object> cache = futureCache(reader);
