@@ -24,6 +24,7 @@ import org.exoplatform.services.cache.CachedObjectSelector;
 import org.exoplatform.services.cache.ClusterCachedObjectSelector;
 import org.exoplatform.services.cache.ExoCache;
 import org.exoplatform.services.cache.ObjectCacheInfo;
+import org.exoplatform.services.cache.RemoteChangeListener;
 import org.exoplatform.services.cache.concurrent.ConcurrentFIFOExoCache;
 import org.exoplatform.services.cache.concurrent.ListenerContext;
 import org.exoplatform.services.log.ExoLogger;
@@ -34,6 +35,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * This implementation of {@link ExoCache} will behave exactly the same way as {@link ConcurrentFIFOExoCache}
@@ -66,6 +69,11 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
 
     private final int invalidationHashCode = invalidationHashCodeObject.hashCode();
 
+    /**
+     * Told of the changes of the other nodes
+     */
+    private final List<RemoteChangeListener<? super K>> remoteChangeListeners = new CopyOnWriteArrayList<>();
+
     public AsyncInvalidationExoCache(ExoCache<K, HashCode<V>> replicatedCache)
     {
         this.replicatedCache = replicatedCache;
@@ -79,6 +87,16 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
 
         //add add Cache Listener
         this.replicatedCache.addCacheListener(new InvalidationListener());
+    }
+
+    @Override
+    public void addRemoteChangeListener(RemoteChangeListener<? super K> listener)
+    {
+        if (listener == null)
+        {
+            throw new IllegalArgumentException("The listener cannot be null");
+        }
+        remoteChangeListeners.add(listener);
     }
 
     @Override
@@ -205,6 +223,25 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
         replicatedCache.putAsyncMap(map);
     }
 
+    /**
+     * Tells the listeners of a change of another node, which this node has not applied yet: a failing listener stops
+     * neither the change nor the other listeners
+     */
+    private void announce(Consumer<RemoteChangeListener<? super K>> change)
+    {
+        for (RemoteChangeListener<? super K> listener : remoteChangeListeners)
+        {
+            try
+            {
+                change.accept(listener);
+            }
+            catch (Exception e)
+            {
+                LOG.warn("Cannot execute the RemoteChangeListener properly on the cache " + getName(), e);
+            }
+        }
+    }
+
     private class InvalidationListener implements CacheListener<K, HashCode<V>>
     {
         @Override
@@ -231,6 +268,7 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
                 if (value == null)
                 {
                     LOG.debug(getName() + " ON PUT clear marker");
+                    announce(RemoteChangeListener::onRemoteClear);
                     AsyncInvalidationExoCache.super.clearCache();
                 }
                 return;
@@ -241,6 +279,8 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
                 if (value == null)
                 {
                     LOG.debug(getName() + " ON PUT selection " + key);
+                    // The keys being loaded, which this cache does not know, may be among the removed ones
+                    announce(RemoteChangeListener::onRemoteClear);
                     removeSelected((CachedObjectSelector<? super K, ? super V>)key);
                 }
                 return;
@@ -251,6 +291,8 @@ public class AsyncInvalidationExoCache<K extends Serializable, V> extends Concur
                 // without its value
                 return;
             }
+            // Before this node applies the change, or finds it holds the value already
+            announce(remote -> remote.onRemoteChange(key));
             if(obj.hashCode() == invalidationHashCode)
             {
                 LOG.debug(getName() + " ON PUT invalidationHashCode KEY " + key+ " hashCode "+ obj.hashCode());
