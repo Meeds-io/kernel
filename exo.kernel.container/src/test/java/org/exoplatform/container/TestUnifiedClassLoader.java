@@ -213,7 +213,7 @@ public class TestUnifiedClassLoader extends TestCase
     * Another kind of {@link ClassLoader} can hide the resources of its parent: that parent isn't
     * searched yet for the web applications.
     */
-   public void testTheParentHiddenByAnotherKindOfClassLoaderIsStillSearched() throws Exception
+   public void testTheParentHiddenByAnotherKindOfClassLoaderIsStillSearched()
    {
       ParentClassLoader parent = new ParentClassLoader("foo");
       ClassLoader hiding = new ClassLoader(parent)
