@@ -21,11 +21,9 @@ package org.exoplatform.services.cache.future;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
-import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
 
 /**
  * A future cache that prevents the loading of the same resource twice. This should be used when the resource
@@ -36,10 +34,10 @@ public abstract class FutureCache<K, V, C>
 {
 
    /** . */
-   private final Loader<K, V, C> loader;
+   final Loader<K, V, C> loader;
 
    /** . */
-   private final ConcurrentMap<K, FutureTask<V>> futureEntries;
+   private final ConcurrentMap<K, Retrieval<K, V, C>> futureEntries;
 
    /** . */
    private static final Log LOG = ExoLogger.getLogger("exo.kernel.component.cache.FutureCache");
@@ -48,7 +46,7 @@ public abstract class FutureCache<K, V, C>
    public FutureCache(Loader<K, V, C> loader)
    {
       this.loader = loader;
-      this.futureEntries = new ConcurrentHashMap<K, FutureTask<V>>();
+      this.futureEntries = new ConcurrentHashMap<K, Retrieval<K, V, C>>();
    }
 
    protected abstract V get(K key);
@@ -56,6 +54,40 @@ public abstract class FutureCache<K, V, C>
    protected abstract void put(K key, V value);
 
    protected abstract void putOnly(K key, V value);
+
+   /**
+    * Removes, from this server only, the value a load wrote while it was forgotten. Does nothing by default.
+    *
+    * @param key the key of the value
+    */
+   protected void removeOnly(K key)
+   {
+   }
+
+   /**
+    * Forgets the load in flight for one key: its value still goes to the readers waiting for it but is not kept, and a
+    * reader arriving after starts a new load. To call before a change of the key applies to the cache.
+    *
+    * @param key the key whose load in flight is forgotten
+    */
+   public void removeFuture(K key)
+   {
+      Retrieval<K, V, C> retrieval = futureEntries.remove(key);
+      if (retrieval != null)
+      {
+         retrieval.invalidate();
+      }
+   }
+
+   /**
+    * Forgets every load in flight, as {@link #removeFuture(Object)} does for one.
+    */
+   public void clearFutures()
+   {
+      // Each load leaves the map with its invalidation, so that a load registered meanwhile is never dropped from the
+      // map without it
+      futureEntries.keySet().forEach(this::removeFuture);
+   }
 
    /**
     * Perform a cache lookup for the specified key within the specified context.
@@ -76,28 +108,7 @@ public abstract class FutureCache<K, V, C>
       if (value == null)
       {
          // Create our future
-         FutureTask<V> future = new FutureTask<V>(new Callable<V>()
-         {
-            public V call() throws Exception
-            {
-               // Retrieve the value from the loader
-               V value = loader.retrieve(context, key);
-
-               //
-               if (value != null)
-               {
-                  // Cache it, it is made available to other threads (unless someone removes it)
-                  putOnly(key, value);
-
-                  // Return value
-                  return value;
-               }
-               else
-               {
-                  return null;
-               }
-            }
-         });
+         Retrieval<K, V, C> retrieval = new Retrieval<K, V, C>(context, key, this);
 
          // This boolean means we inserted in the local
          boolean inserted = true;
@@ -105,21 +116,21 @@ public abstract class FutureCache<K, V, C>
          //
          try
          {
-            FutureTask<V> phantom = futureEntries.putIfAbsent(key, future);
+            Retrieval<K, V, C> phantom = futureEntries.putIfAbsent(key, retrieval);
 
             // Use the value that could have been inserted by another thread
             if (phantom != null)
             {
-               future = phantom;
+               retrieval = phantom;
                inserted = false;
             }
             else
             {
-               future.run();
+               retrieval.future.run();
             }
 
             // Returns the value
-            value = future.get();
+            value = retrieval.future.get();
          }
          catch (ExecutionException e)
          {
@@ -134,7 +145,7 @@ public abstract class FutureCache<K, V, C>
             // Clean up the per key map but only if our insertion succeeded and with our future
             if (inserted)
             {
-               futureEntries.remove(key, future);
+               futureEntries.remove(key, retrieval);
             }
          }
       }

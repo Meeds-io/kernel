@@ -20,6 +20,8 @@ package org.exoplatform.services.cache.invalidation;
 
 import junit.framework.TestCase;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.exoplatform.services.cache.CacheListener;
@@ -27,6 +29,7 @@ import org.exoplatform.services.cache.CacheListenerContext;
 import org.exoplatform.services.cache.CachedObjectSelector;
 import org.exoplatform.services.cache.ExoCache;
 import org.exoplatform.services.cache.ObjectCacheInfo;
+import org.exoplatform.services.cache.RemoteChangeListener;
 
 /**
  * The invalidation of an entry between two nodes, each with its own replicated cache: a hash reaches the other node
@@ -301,6 +304,128 @@ public class TestAsyncInvalidationExoCache extends TestCase
       writer.putLocal(KEY, "other");
 
       assertEquals("kept", reader.get(KEY));
+   }
+
+   public void testAChangeOfAnotherNodeIsAnnouncedBeforeItApplies()
+   {
+      Announced announced = announcedTo(reader);
+
+      // A removal of a key this node does not hold
+      writer.remove(KEY);
+      // A removal of a key this node holds
+      reader.putLocal(KEY, "former");
+      writer.remove(KEY);
+      // A put of another value
+      reader.putLocal(KEY, "former");
+      writer.put(KEY, "written");
+
+      assertEquals(List.of("change key, holding null", "change key, holding former", "change key, holding former"),
+                   announced.calls);
+      assertNull(reader.get(KEY));
+   }
+
+   public void testAPutOfTheValueHeldByAnotherNodeIsAnnounced()
+   {
+      reader.putLocal(KEY, "written");
+      Announced announced = announcedTo(reader);
+
+      writer.put(KEY, "written");
+
+      assertEquals(List.of("change key, holding written"), announced.calls);
+      assertEquals("written", reader.get(KEY));
+   }
+
+   public void testAClearAndASelectionOfAnotherNodeAreAnnouncedBeforeTheyApply() throws Exception
+   {
+      Announced announced = announcedTo(reader);
+      reader.putLocal(KEY, "former");
+
+      writer.clearCache();
+      reader.putLocal(KEY, "former");
+      writer.select(new KeySelector(KEY));
+
+      assertEquals(List.of("clear, holding 1", "clear, holding 1"), announced.calls);
+      assertNull(reader.get(KEY));
+   }
+
+   public void testTheChangesOfItsOwnNodeAreNotAnnounced() throws Exception
+   {
+      Announced announced = announcedTo(reader);
+
+      reader.put(KEY, "written");
+      reader.putLocal(KEY, "loaded");
+      reader.remove(KEY);
+      reader.clearCache();
+      reader.select(new KeySelector(KEY));
+      // An expiry, which removes the hash from the replicated cache of this node
+      reader.setLiveTimeMillis(1);
+      reader.put(KEY, "written");
+      Thread.sleep(10);
+      assertNull(reader.get(KEY));
+
+      assertEquals(List.of(), announced.calls);
+   }
+
+   public void testAFailingListenerStopsNeitherTheChangeNorTheOtherListeners()
+   {
+      reader.addRemoteChangeListener(new RemoteChangeListener<String>()
+      {
+         @Override
+         public void onRemoteChange(String key)
+         {
+            throw new IllegalStateException("Expected failure of the test");
+         }
+
+         @Override
+         public void onRemoteClear()
+         {
+            throw new IllegalStateException("Expected failure of the test");
+         }
+      });
+      Announced announced = announcedTo(reader);
+      reader.putLocal(KEY, "former");
+
+      writer.remove(KEY);
+      assertNull(reader.get(KEY));
+      reader.putLocal(KEY, "former");
+      writer.clearCache();
+      assertNull(reader.get(KEY));
+
+      assertEquals(List.of("change key, holding former", "clear, holding 1"), announced.calls);
+   }
+
+   private static Announced announcedTo(AsyncInvalidationExoCache<String, String> cache)
+   {
+      Announced announced = new Announced(cache);
+      cache.addRemoteChangeListener(announced);
+      return announced;
+   }
+
+   /**
+    * What a node is told of the changes of the others, with what it holds when it is told
+    */
+   private static class Announced implements RemoteChangeListener<String>
+   {
+      private final List<String> calls = new ArrayList<>();
+
+      private final AsyncInvalidationExoCache<String, String> cache;
+
+      private Announced(AsyncInvalidationExoCache<String, String> cache)
+      {
+         this.cache = cache;
+      }
+
+      @Override
+      public void onRemoteChange(String key)
+      {
+         calls.add("change " + key + ", holding " + cache.get(key));
+      }
+
+      @Override
+      public void onRemoteClear()
+      {
+         calls.add("clear, holding " + cache.getCacheSize());
+      }
    }
 
    private abstract static class Listener implements CacheListener<String, String>

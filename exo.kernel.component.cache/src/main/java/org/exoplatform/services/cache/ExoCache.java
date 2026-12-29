@@ -247,6 +247,16 @@ public interface ExoCache<K extends Serializable, V>
    public void addCacheListener(CacheListener<? super K, ? super V> listener) throws NullPointerException;
 
    /**
+    * Adds a listener told of each change another server of the cluster makes, for a key this cache holds or not, before
+    * the change applies here. Only a cache that is told of the changes of the other servers calls it: the asynchronously
+    * invalidated one ({@link org.exoplatform.services.cache.invalidation.AsyncInvalidationExoCache}). By default the
+    * listener is ignored.
+    *
+    * @param listener the listener to add
+    */
+   public default void addRemoteChangeListener(RemoteChangeListener<? super K> listener) {}
+
+   /**
     * On get entry event
     * @param key entry key
     * @param obj value
